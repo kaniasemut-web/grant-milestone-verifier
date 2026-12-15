@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>GrantMilestoneVerifier — GenLayer demo</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; background: #0b0b12; color: #f4f4f8; }
+  main { max-width: 880px; margin: 0 auto; padding: 48px 20px 80px; }
+  h1 { font-size: 40px; line-height: 1.1; }
+  .card { background: #171724; border: 1px solid #2b2b40; border-radius: 16px; padding: 24px; margin: 20px 0; }
+  label { display: block; margin: 14px 0 6px; font-weight: 600; }
+  input, textarea { width: 100%; box-sizing: border-box; padding: 12px; border-radius: 10px; border: 1px solid #3a3a55; background: #0f0f1a; color: inherit; }
+  button { margin-top: 16px; padding: 12px 20px; border: 0; border-radius: 999px; background: #7c5cff; color: white; font-weight: 700; cursor: pointer; }
+  a { color: #b7a6ff; }
+  pre { white-space: pre-wrap; word-break: break-word; background: #0f0f1a; padding: 16px; border-radius: 12px; }
+  .score { font-size: 56px; font-weight: 800; }
+</style>
+</head>
+<body>
+<main>
+  <p>GenLayer Intelligent Contract demo</p>
+  <h1>GrantMilestoneVerifier</h1>
+  <p>Grant milestones are registered with explicit acceptance criteria. Evidence is fetched from the live web, scored by an LLM, and only stored on-chain when GenLayer validators agree under the Equivalence Principle.</p>
+  <div class="card">
+    <h2>Deployed contract</h2>
+    <p><code>0x502e6cFC7C0ee86fbd916923b8f4EEF692e4B7F1</code></p>
+    <p>
+      <a href="https://explorer-studio.genlayer.com/address/0x502e6cFC7C0ee86fbd916923b8f4EEF692e4B7F1">Explorer</a> ·
+      <a href="https://github.com/kaniasemut-web/grant-milestone-verifier">GitHub repository</a> ·
+      <a href="https://studio.genlayer.com/run-debug">Open in GenLayer Studio</a>
+    </p>
+  </div>
+  <div class="card">
+    <h2>Live milestone lookup</h2>
+    <p>This calls <code>get_milestone</code> on the deployed contract from your browser using genlayer-js.</p>
+    <label for="milestoneId">Milestone ID</label>
+    <input id="milestoneId" value="m1" />
+    <button id="lookup">Read milestone from contract</button>
+    <div id="result" aria-live="polite"></div>
+  </div>
+  <div class="card">
+    <h2>How the workflow works</h2>
+    <ol>
+      <li><code>create_milestone(id, title, criteria)</code> registers the deliverable and its acceptance criteria.</li>
+      <li><code>submit_evidence(id, evidence_url)</code> fetches the evidence page and adjudicates it against the criteria.</li>
+      <li>Scores map deterministically: 80–100 approved, 50–79 needs work, 0–49 rejected.</li>
+    </ol>
+  </div>
+</main>
+<script type="module">
+  const result = document.querySelector('#result');
+  document.querySelector('#lookup').addEventListener('click', async () => {
+    const milestoneId = document.querySelector('#milestoneId').value.trim() || 'm1';
+    result.innerHTML = '<p>Calling contract…</p>';
+    try {
+      const { createClient } = await import('https://esm.sh/genlayer-js@latest');
+      const { studionet } = await import('https://esm.sh/genlayer-js@latest/chains');
+      const client = createClient({ chain: studionet });
+      const milestone = await client.readContract({
+        address: '0x502e6cFC7C0ee86fbd916923b8f4EEF692e4B7F1',
+        functionName: 'get_milestone',
+        args: [milestoneId],
+      });
+      result.innerHTML = `
+        <p class="score">${milestone.score}/100</p>
+        <p><strong>Status:</strong> ${milestone.status}</p>
+        <p><strong>Title:</strong> ${milestone.title}</p>
+        <p><strong>Evidence:</strong> <a href="${milestone.evidence_url}">${milestone.evidence_url}</a></p>
+        <p><strong>Reasoning:</strong> ${milestone.reasoning}</p>`;
+    } catch (error) {
+      result.innerHTML = `<p>Live call failed in this browser. You can still inspect the contract in the explorer.</p><pre>${String(error)}</pre>`;
+    }
+  });
+</script>
+</body>
+</html>
